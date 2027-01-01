@@ -1,4 +1,4 @@
-# Classification Report Formulas
+# Chapter 1 - Classification Report Formulas
 
 ## Confusion Matrix
 
