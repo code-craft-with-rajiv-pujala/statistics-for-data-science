@@ -35,5 +35,138 @@
 
 12. Capstone
     Compare two ML models on a realistic task. Write the evaluation plan first, analyze the results, and make a calibrated claim about what the evidence does and does not support.
-    
+
 For each topic, I’ll explain the intuition, connect it to ML practice, work through a small example, and then give you an exercise. We’ll keep a running “evidence checklist” so the ideas build into a workflow you can use on your own models.
+
+**Statistical related concepts:**
+Sensitivity
+Specificity
+False Positive Rate
+False Negative Rate
+Positive Predictive Value
+Negative Predictive Value
+Base-rate fallacy
+
+
+Probability
+→ Conditional Probability
+→ Independence
+-> Mutual exclusive events
+-> Complementary events
+→ Bayes Theorem
+-> Bayes modelling
+-> Prior, likelihood and posterior
+-> Bayesian inference
+→ Conditional Independence
+-> joint probability
+→ Total Probability Theorem
+→ Random Variables
+→ Expected Value
+-> Probability distribution 
+-> Statistical distributions
+		1. Normal distribution		2. Standard normal distribution		3. Binomial distribution		4. Bernoulli distribution		5. Poisson distribution		6. Uniform distribution		7. Exponential distribution		8. Beta distribution		9. Student's t-distribution		10. Chi-square distribution		11. F-distribution-> Right skewed vs left skewed vs perfect and how we validate this
+-> kurtosis
+→ Variance
+→ Covariance
+→ Correlation
+→ MLE / MAP
+→ Likelihood
+→ Log-likelihood
+→ Central Limit Theorem
+Sampling Distribution
+Law of large numbers
+→ Confidence Intervals
+→ Hypothesis Testing
+->What is t-test (both one sample and two sample), z-test (both one sample and two sample), f-test (both one sample and two sample), ANOVA
+→ p-values
+→ Type I / Type II errors
+→ Power
+→ A/B testing
+Simple ratio mismatch (SRM)
+Control & treatment groups
+Guardrail metrics
+Treatment effects 
+Practical significance 
+→ Regression
+→ GLM
+→ GAM
+→ Model evaluation
+Z-score
+Sampling size
+→ Variance
+→ Standard Deviation
+→ Covariance
+→ Correlation
+Expected values and mean
+Covariance Matrix, Eigenvalues, Eigenvectors and PCA
+→ Probability distributions
+→ Normal distribution
+→ Binomial / Poisson / Gamma
+→ Expectation
+
+Norm equation
+Linear Regression assumptions, multicollinearity, VIF, and the relationship between PCA and regression
+Linear Regression — assumptions, OLS estimation, coefficient interpretation, residual analysis, heteroscedasticity, and hypothesis testing.
+Null and alternative hypotheses.Type I and Type II errors.P-values.Significance levels.Confidence intervals.Z-tests and t-tests.
+Welch's t-test and paired t-test
+Non-parametric tests
+Multiple hypothesis testing - Bonferroni, Holm and Benjamini-HochbergLikelihood Ratio Tests (LRT).
+Null and alternative hypothesesP-values and significance levelsType I and Type II errorsStatistical power and sample sizeOne-sample, independent and paired t-testsZ-tests and proportion testsChi-square testsANOVAConfidence intervalsMultiple hypothesis testingEffect size and practical significance
+One-sample Z-test and Z-interval.One-sample and two-sample t-tests.Paired t-test.Chi-square test.ANOVA.Bootstrap and permutation tests.
+
+VIF (Variance Inflation Factor) and multicollinearity in Linear Regression
+
+Correlation
+Mutual Information
+Chi-square
+ANOVA
+RFE
+Lasso
+Permutation importance
+SHAP-assisted analysis
+Class imbalance 
+Data drift
+Concept drift
+Null and alternative hypotheses.Type I and Type II errors.P-values.Significance levels.Confidence intervals.Z-tests and t-tests.Likelihood Ratio Tests (LRT).
+
+
+
+Probability distributions:
+1. Bernoulli
+2. Binomial
+3. Poisson
+4. Normal
+5. Standard Normal
+6. Ex
+7. Exponential
+8. Beta
+9. Gamma
+10. Student's t
+11. Geometric
+12. Negative Binomial
+13. Hypergeometric
+14. Chi-Square
+15. F-Distribution
+16. Lognormal
+17. Weibull
+18. Multinomial
+19. Dirichlet
+20. Pareto
+
+1. Cauchy
+2. Laplace
+3. Gumbel
+4. Generalized Pareto
+5. Multivariate Normal
+6. Multivariate t
+7. Wishart
+8. Beta-binomial
+9. Zero-inflated Poisson
+10. Inverse Gaussian
+
+Questions:
+1. In classification model, how threshold values impact precision and recall
+2.
+
+
+
