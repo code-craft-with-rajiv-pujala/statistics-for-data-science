@@ -1,0 +1,39 @@
+**Curriculum: statistical evidence for machine learning**
+
+1. What a performance claim means
+   Define the target population, prediction task, metric, comparison, and practical threshold. Separate “better on this test set” from “likely better on future data.”
+
+2. Data, sampling, and leakage
+   Understand the sampling process, representativeness, dependence between rows, train/validation/test separation, group and time splits, and how leakage invalidates evidence.
+
+3. Metrics as estimands
+   Study what accuracy, F1, ROC AUC, log loss, calibration, and regression metrics estimate; when they answer different questions; and how class imbalance and decision thresholds affect them.
+
+4. Sampling variability and uncertainty
+   Learn standard errors, confidence intervals, bootstrap methods, and uncertainty for metrics. Report uncertainty alongside point estimates.
+
+5. Comparing models fairly
+   Use paired comparisons on the same examples, account for repeated CV folds and seeds, and distinguish meaningful gains from noise. Learn when common tests such as McNemar’s test or paired bootstrap are appropriate.
+
+6. Generalization and experimental design
+   Design a credible evaluation before looking at results. Cover nested cross-validation, tuning bias, multiple comparisons, stopping rules, and the “winner’s curse” from trying many models.
+
+7. Hypothesis tests and practical significance
+   Interpret p-values correctly, set hypotheses, handle multiple testing, and connect statistical evidence to effect sizes and practical importance.
+
+8. Subgroups, robustness, and shift
+   Measure performance across important groups and conditions; quantify uncertainty in smaller slices; test sensitivity to distribution shift and data quality.
+
+9. Calibration and decision analysis
+   Evaluate whether predicted probabilities match observed outcomes, compare decision thresholds, and relate model outputs to costs, benefits, and uncertainty.
+
+10. Power and sample size
+    Estimate how much evaluation data is needed to detect a useful improvement, including for rare outcomes and subgroup claims.
+
+11. Reproducible statistical reporting
+    Turn results into a defensible report: protocol, dataset, metric definitions, intervals, comparisons, limitations, and reproducible code.
+
+12. Capstone
+    Compare two ML models on a realistic task. Write the evaluation plan first, analyze the results, and make a calibrated claim about what the evidence does and does not support.
+    
+For each topic, I’ll explain the intuition, connect it to ML practice, work through a small example, and then give you an exercise. We’ll keep a running “evidence checklist” so the ideas build into a workflow you can use on your own models.
