@@ -108,3 +108,528 @@ P(A | B) = P(A)
 This assumption is used in **Naive Bayes**, which treats features as conditionally independent given the class. Real features often aren’t perfectly independent, but the model can still be useful.
 
 **Interview summary:** Conditional probability narrows the reference group to cases where the given event happened. Always check what is on each side of the vertical bar: `P(positive | disease)` and `P(disease | positive)` answer different questions.
+
+# Chapter 2 — Independence
+
+Two events are **independent** when knowing that one happened doesn’t change the probability of the other.
+
+## The main formula
+
+Events A and B are independent when:
+
+```text
+P(A and B) = P(A) × P(B)
+```
+
+If `P(B) > 0`, an equivalent test is:
+
+```text
+P(A | B) = P(A)
+```
+
+So, if A and B are independent, learning that B happened leaves the probability of A unchanged.
+
+## Example: separate die rolls
+
+Let:
+
+- A = the first die shows an even number.
+- B = the second die shows more than 4.
+
+The first die has three even faces, so `P(A) = 3/6 = 1/2`. The second die has two faces above 4, so `P(B) = 2/6 = 1/3`.
+
+Because the rolls are independent:
+
+```text
+P(A and B) = P(A) × P(B)
+           = (1/2) × (1/3)
+           = 1/6
+```
+
+The chance of both events happening is 1 in 6.
+
+## Example: events from the same die roll
+
+Now roll just one die:
+
+- A = the result is even.
+- B = the result is 6.
+
+Then `P(A) = 1/2`, and `P(B) = 1/6`. But if B happened, A is guaranteed:
+
+```text
+P(A | B) = 1
+```
+
+That differs from `P(A) = 1/2`, so these events are **dependent**.
+
+## Independence is different from mutually exclusive
+
+**Mutually exclusive** events cannot happen at the same time:
+
+```text
+P(A and B) = 0
+```
+
+If both events have positive probabilities, they cannot also be independent, because independence would require `P(A and B) = P(A) × P(B)`, which is greater than zero.
+
+For example, on one die roll, “roll a 2” and “roll a 5” are mutually exclusive, so they are dependent.
+
+## Conditional independence in ML
+
+Some ML models use **conditional independence**: features are assumed independent *after we condition on the target class*.
+
+For example, a Naive Bayes heart disease classifier may assume that age group and a symptom are independent within each class:
+
+```text
+P(age group, symptom | disease)
+≈ P(age group | disease) × P(symptom | disease)
+```
+
+The assumption often isn’t perfectly true. Naive Bayes can still work well when the approximation is useful for separating classes.
+
+```python
+from sklearn.naive_bayes import GaussianNB
+
+model = GaussianNB()
+model.fit(X_train, y_train)
+
+class_probabilities = model.predict_proba(X_test)
+```
+
+`GaussianNB` models continuous features with a Gaussian distribution and applies the Naive Bayes conditional-independence assumption. Other Naive Bayes variants suit other kinds of features.
+
+## Checking independence with Python
+
+This simulation compares two independent die rolls with two events based on the same roll:
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+n = 1_000_000
+
+# Events on separate die rolls
+first_die = rng.integers(1, 7, size=n)
+second_die = rng.integers(1, 7, size=n)
+
+A = first_die % 2 == 0
+B = second_die > 4
+
+print("P(A):", A.mean())
+print("P(B):", B.mean())
+print("P(A and B):", (A & B).mean())
+print("P(A) × P(B):", A.mean() * B.mean())
+```
+
+The last two estimates should be close, though random simulation won’t make them exactly equal.
+
+One more statistical note: independence implies zero correlation when the relevant moments exist, but **zero correlation does not generally prove independence**. In real ML evaluation, duplicated people, households, or time series observations can also violate independence between rows; grouped or time-based data splits may be needed.
+
+# Chapter 3 — Conditional Independence
+
+Two events or variables are **conditionally independent** given C when, once we know C, knowing one tells us nothing more about the other.
+
+We write:
+
+```text
+A ⟂ B | C
+```
+
+For each value of C, conditional independence means:
+
+```text
+P(A and B | C) = P(A | C) × P(B | C)
+```
+
+Equivalently, when the probabilities are defined:
+
+```text
+P(A | B, C) = P(A | C)
+```
+
+This differs from ordinary independence: A and B can be related overall, yet become independent after we condition on C.
+
+## Example: symptoms and a disease class
+
+Let:
+
+- `D` = disease class (disease or no disease)
+- `F` = patient has a fever
+- `C` = patient has a cough
+
+Suppose fever and cough are each more common among people with the disease. That shared relationship with the disease can make fever and cough associated in the overall population.
+
+For a simple illustration, suppose:
+
+| Disease class | P(fever | class) | P(cough | class) | P(fever and cough | class) |
+|---|---:|---:|---:|---:|
+| Disease | 0.8 | 0.8 | 0.64 |
+| No disease | 0.2 | 0.2 | 0.04 |
+
+Within the disease group, the joint probability matches the product:
+
+```text
+P(fever and cough | disease) = 0.64
+P(fever | disease) × P(cough | disease) = 0.8 × 0.8 = 0.64
+```
+
+The same holds within the no-disease group:
+
+```text
+P(fever and cough | no disease) = 0.04
+P(fever | no disease) × P(cough | no disease) = 0.2 × 0.2 = 0.04
+```
+
+So in this illustration, fever and cough are conditionally independent **within each disease class**.
+
+But overall, each symptom has probability 0.5, while both occur together with probability 0.34:
+
+```text
+P(fever and cough) = 0.5 × 0.64 + 0.5 × 0.04 = 0.34
+P(fever) × P(cough) = 0.5 × 0.5 = 0.25
+```
+
+Since those aren’t equal, fever and cough are **not independent overall**. The example is simplified; real symptoms can remain related even after conditioning on disease.
+
+## How Naive Bayes uses this
+
+Naive Bayes assumes that features are conditionally independent given the target class. It uses that assumption to estimate:
+
+```text
+P(class | features) ∝ P(class) × P(feature 1 | class)
+                              × P(feature 2 | class) × ...
+```
+
+For example, a text spam classifier might treat words such as “offer” and “free” as conditionally independent given whether an email is spam. They may still be related in real emails. Naive Bayes is useful when this simplifying assumption produces good predictions; the assumption doesn’t have to be perfectly true.
+
+`GaussianNB` uses the assumption for continuous features, alongside a Gaussian distribution assumption for each feature within each class:
+
+```python
+from sklearn.naive_bayes import GaussianNB
+
+model = GaussianNB()
+model.fit(X_train, y_train)
+
+class_probabilities = model.predict_proba(X_test)
+```
+
+You can inspect feature relationships within each class with pandas. This comparison is a diagnostic, not a formal proof of conditional independence:
+
+```python
+for class_value, group in df.groupby("disease"):
+    p_fever = group["fever"].mean()
+    p_cough = group["cough"].mean()
+    p_both = (
+        (group["fever"] == 1) &
+        (group["cough"] == 1)
+    ).mean()
+
+    print(class_value, p_both, p_fever * p_cough)
+```
+
+If `p_both` is near `p_fever * p_cough` within each class, that’s consistent with conditional independence in those groups. Differences can come from a real relationship or from limited data.
+
+**Interview summary:** A and B are conditionally independent given C if they become independent within each value of C. Naive Bayes makes this assumption about features given the target class to simplify probability calculations.
+
+# Chapter 4 — Bayes’ Theorem
+
+Bayes’ theorem updates the probability of a hypothesis after we observe evidence.
+
+For example, we may want to update our belief that a patient has heart disease after a screening model flags them. Bayes combines:
+
+- **Prior:** how likely the disease was before the result.
+- **Likelihood:** how likely that result is if the patient has the disease.
+- **Evidence:** how common that result is overall.
+- **Posterior:** how likely the disease is after seeing the result.
+
+## Bayes’ theorem
+
+For events A and B:
+
+```text
+             P(B | A) × P(A)
+P(A | B) = --------------------
+                  P(B)
+```
+
+Here, `P(A | B)` is the probability of A given B. The **evidence** in the denominator can be expanded when there are two possible states, A and not-A:
+
+```text
+                 P(B | A) × P(A)
+P(A | B) = --------------------------------------------
+           P(B | A) × P(A) + P(B | not A) × P(not A)
+```
+
+## Worked example: heart disease screening
+
+Let:
+
+- `D` = the patient has heart disease.
+- `+` = the model flags heart disease.
+- Disease prevalence is 10%.
+- Sensitivity is 90%: `P(+ | D) = 0.90`.
+- Specificity is 90%, so the false positive rate is 10%: `P(+ | not D) = 0.10`.
+
+We want the probability of disease **given** a positive result:
+
+```text
+P(D | +)
+= (0.90 × 0.10) / ((0.90 × 0.10) + (0.10 × 0.90))
+= 0.09 / 0.18
+= 0.50
+```
+
+So the chance the patient has disease after a positive result is **50%**.
+
+The same calculation is easier to see with 1,000 patients:
+
+| Actual condition | Model flags disease | Model does not flag | Total |
+|---|---:|---:|---:|
+| Has disease | 90 | 10 | 100 |
+| No disease | 90 | 810 | 900 |
+| **Total** | **180** | **820** | **1,000** |
+
+Among the 180 patients flagged, 90 have disease. The other 90 are false positives, so:
+
+```text
+P(disease | positive) = 90 / 180 = 50%
+```
+
+Notice the reversed conditionals:
+
+```text
+P(positive | disease) = 90%
+P(disease | positive) = 50%
+```
+
+These answer different questions. The first is **sensitivity**; the second is **positive predictive value**, also called **precision**.
+
+## Python calculation
+
+```python
+prevalence = 0.10
+sensitivity = 0.90
+specificity = 0.90
+false_positive_rate = 1 - specificity
+
+posterior = (
+    sensitivity * prevalence
+    / (
+        sensitivity * prevalence
+        + false_positive_rate * (1 - prevalence)
+    )
+)
+
+print(posterior)  # 0.5
+```
+
+## How Bayes is used in ML
+
+A classifier’s class probability is a posterior probability:
+
+```text
+P(class | features)
+```
+
+A **Naive Bayes** classifier applies Bayes’ theorem to estimate this probability using a prior class probability and the likelihood of the observed features under each class. It simplifies the likelihood calculation by assuming features are conditionally independent given the class.
+
+```python
+from sklearn.naive_bayes import GaussianNB
+
+model = GaussianNB()
+model.fit(X_train, y_train)
+
+class_probabilities = model.predict_proba(X_test)
+```
+
+The output probabilities are useful for ranking examples or applying a decision threshold. Check calibration before reading a model score like `0.80` as “there is an 80% chance.”
+
+Bayes’ theorem is a probability identity. The practical challenge is supplying suitable priors and likelihoods. If prevalence changes between model training and deployment, or if the evidence estimates are poor, the resulting posterior can be misleading.
+
+**Interview summary:** Bayes’ theorem reverses a conditional probability by combining the prior probability with how likely the observed evidence is under each possible class. It explains why a positive test result’s meaning depends on how common the condition was before testing.
+
+# Chapter 5 — Bayesian Modeling
+
+Bayesian modeling treats an unknown quantity as something we’re uncertain about, so we represent it with a **probability distribution**. We begin with a prior, update it using observed data, and get a posterior distribution.
+
+## The model’s three main parts
+
+Let `θ` be an unknown model parameter and `data` be what we observed.
+
+```text
+Posterior ∝ Likelihood × Prior
+```
+
+More explicitly:
+
+```text
+p(θ | data) = p(data | θ) × p(θ) / p(data)
+```
+
+- **Prior, `p(θ)`:** plausible parameter values before the current data.
+- **Likelihood, `p(data | θ)`:** how likely the observed data would be for each parameter value.
+- **Posterior, `p(θ | data)`:** updated uncertainty about the parameter after seeing the data.
+- **Evidence, `p(data)`:** a normalizing quantity that makes the posterior probabilities sum to one.
+
+The Bayesian predictive distribution then averages predictions over the posterior:
+
+```text
+p(new outcome | data) = ∫ p(new outcome | θ) × p(θ | data) dθ
+```
+
+So Bayesian modeling carries parameter uncertainty through to predictions.
+
+## Worked example: insurance claim probability
+
+Suppose `θ` is the probability that a policy has a claim during a period. Before looking at this period’s data, we use a Beta prior:
+
+```text
+θ ~ Beta(2, 18)
+```
+
+Its mean is `2 / (2 + 18) = 0.10`, so it expresses a prior claim probability of about 10%.
+
+Now suppose we observe **15 claims across 100 policy exposures**. The likelihood is binomial:
+
+```text
+k ~ Binomial(n=100, θ)
+```
+
+For a Beta prior and binomial data, the posterior is also Beta:
+
+```text
+Posterior = Beta(prior α + claims, prior β + non-claims)
+          = Beta(2 + 15, 18 + 85)
+          = Beta(17, 103)
+```
+
+The posterior mean claim probability is:
+
+```text
+17 / (17 + 103) ≈ 0.142
+```
+
+That’s about **14.2%**. The estimate reflects both the prior and the observed data; the posterior distribution also lets us describe uncertainty around that estimate.
+
+## Python with SciPy
+
+`scipy.stats.beta` provides the Beta distribution’s mean and quantiles, which we can use for a posterior estimate and a 95% credible interval. [SciPy Beta distribution documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.beta.html)
+
+```python
+from scipy.stats import beta
+
+prior_alpha = 2
+prior_beta = 18
+claims = 15
+exposures = 100
+
+posterior_alpha = prior_alpha + claims
+posterior_beta = prior_beta + exposures - claims
+
+posterior_mean = beta.mean(posterior_alpha, posterior_beta)
+credible_interval = beta.ppf(
+    [0.025, 0.975],
+    posterior_alpha,
+    posterior_beta,
+)
+
+print("Posterior mean:", posterior_mean)
+print("95% credible interval:", credible_interval)
+```
+
+A 95% **credible interval** means that, given the model and prior, 95% of the posterior probability for `θ` lies inside that interval. Its interpretation differs from a frequentist confidence interval.
+
+## How this is used in real-world ML
+
+Bayesian approaches are useful when you need to represent uncertainty, especially when some groups have little data. In insurance, a hierarchical Bayesian model could estimate claim rates by region while gently pulling estimates for low-volume regions toward the overall rate. That can reduce the instability of estimates based on just a handful of claims.
+
+Bayesian regression extends the same idea to coefficients and predictions. Libraries such as **PyMC** support those broader models. **Naive Bayes** is a particular Bayesian classifier; it uses a simplifying conditional-independence assumption and is not the same thing as Bayesian modeling in general.
+
+The results depend on the likelihood, the prior, and whether the model is a reasonable description of the data. For important decisions, check whether conclusions change under other plausible priors and validate predictions on later or held-out data.
+
+# Chapter 6 — Mutually Exclusive Events
+
+Two events are **mutually exclusive** if they cannot both happen in the same trial. If event A happens, event B cannot happen, and vice versa.
+
+## Main formulas
+
+For mutually exclusive events A and B:
+
+```text
+A ∩ B = ∅
+P(A and B) = 0
+```
+
+Because they cannot overlap, the probability that **A or B** happens is the sum of their probabilities:
+
+```text
+P(A or B) = P(A) + P(B)
+```
+
+For events that may overlap, use the general addition rule instead:
+
+```text
+P(A or B) = P(A) + P(B) − P(A and B)
+```
+
+We subtract the overlap so it is not counted twice.
+
+## Example: one die roll
+
+Let:
+
+- A = the die shows 2.
+- B = the die shows 5.
+
+On one roll, the die cannot show both 2 and 5, so these events are mutually exclusive. Each has probability `1/6`:
+
+```text
+P(A and B) = 0
+P(A or B) = 1/6 + 1/6 = 1/3
+```
+
+## Mutually exclusive is not the same as independent
+
+Events are **independent** when knowing one happened does not change the probability of the other. For the die example, if A happened, B is impossible:
+
+```text
+P(B | A) = 0, but P(B) = 1/6
+```
+
+So A and B are not independent. More generally, if two mutually exclusive events both have positive probability, they cannot also be independent: their joint probability is 0, but the product of their probabilities is positive.
+
+## Mutually exclusive and exhaustive categories
+
+Events can be mutually exclusive and also **exhaustive**, meaning one of them must happen. For a single-label heart disease target, the categories `no disease`, `mild`, and `severe` are mutually exclusive if each patient belongs to exactly one category. If these are the only possible categories, they’re also exhaustive:
+
+```text
+P(no disease) + P(mild) + P(severe) = 1
+```
+
+This is common in single-label multiclass classification. In a **multilabel** task, one example may have several labels at once—such as a patient having both fever and cough—so labels are not necessarily mutually exclusive.
+
+## Python example
+
+This simulation checks two mutually exclusive events from one die roll. No roll can be both 2 and 5, so the estimated probability of both is zero. Their union occurs on either a 2 or a 5, with theoretical probability `1/3`.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+rolls = rng.integers(1, 7, size=100_000)
+
+A = rolls == 2
+B = rolls == 5
+
+print("P(A):", A.mean())
+print("P(B):", B.mean())
+print("P(A and B):", (A & B).mean())
+print("P(A or B):", (A | B).mean())
+```
+
+## Why this matters in ML
+
+In a single-label classifier, the predicted classes for one example are mutually exclusive: the model returns one class as its prediction. The class probabilities from `predict_proba()` across all classes should sum to 1. In a multilabel classifier, each label is predicted separately, so multiple labels can be positive at the same time.
+
+**Interview summary:** Mutually exclusive events cannot occur together, so their joint probability is zero and their “or” probability is the sum of their probabilities. They are generally dependent when both events have nonzero probability.

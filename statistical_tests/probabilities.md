@@ -164,7 +164,7 @@ print(probability)  # about 0.678
 
 The independence assumption matters here: if the trials affect one another, the binomial calculation may not fit.
 
-# Chapter 2 — 70 Probability Formulas
+# Chapter 2 — 71 Probability Formulas
 
 Here are 70 formulas, grouped by topic. I’ll use plain-text code formatting so the formulas are easy to read.
 
