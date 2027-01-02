@@ -836,3 +836,367 @@ For simple conjugate models, libraries such as `scipy.stats` can calculate poste
 Bayesian inference is not assumption-free. Results depend on the prior, likelihood, and whether the observations are representative of the setting where predictions will be used. Check whether the conclusions change under other plausible priors, inspect posterior predictive behavior, and validate predictions on held-out or later data.
 
 **Interview summary:** Bayesian inference updates a prior distribution using a likelihood to obtain a posterior distribution. The posterior represents uncertainty about unknown parameters after seeing the data and can be used to make uncertainty-aware predictions.
+
+# Chapter 9 — Prior, Likelihood, and Posterior
+
+In Bayesian modeling, the **prior**, **likelihood**, and **posterior** play different roles:
+
+```text
+Posterior ∝ Prior × Likelihood
+```
+
+- The **prior** describes uncertainty about an unknown parameter before observing the current data.
+- The **likelihood** describes how compatible the observed data is with each possible parameter value.
+- The **posterior** describes uncertainty about the parameter after combining the prior and the data.
+
+The denominator in Bayes’ rule is the **evidence**. It normalizes the posterior so all its probabilities add or integrate to 1.
+
+## Insurance example: claim probability
+
+Let `θ` be the probability a policy has a claim during a fixed period. Suppose our prior is:
+
+```text
+θ ~ Beta(2, 18)
+```
+
+The prior mean is `2 / (2 + 18) = 0.10`. Before seeing the current data, this prior places its average claim probability at 10% while still allowing uncertainty around that value.
+
+Now observe 15 claims across 100 policy exposures. The binomial likelihood for these data is:
+
+```text
+P(data | θ) = C(100, 15) × θ¹⁵ × (1 − θ)⁸⁵
+```
+
+This likelihood is larger for values of `θ` that make 15 claims in 100 exposures more plausible. It is a function of `θ` after the observed data are fixed; it is not itself a probability distribution over `θ` until normalized with the prior.
+
+Because the Beta prior and binomial likelihood are conjugate, the posterior has a simple form:
+
+```text
+Posterior = Beta(prior α + claims, prior β + non-claims)
+          = Beta(2 + 15, 18 + 85)
+          = Beta(17, 103)
+```
+
+The posterior mean is:
+
+```text
+17 / (17 + 103) ≈ 0.142
+```
+
+The posterior mean claim probability is about **14.2%**. The data’s maximum-likelihood estimate is `15 / 100 = 15%`; the posterior mean is a little lower because the prior was centered at 10%.
+
+## Prior strength matters
+
+Two priors can have the same average but different strengths. For example, `Beta(2, 18)` and `Beta(20, 180)` both have mean 10%, but the second is more concentrated around that mean. With the same 15 claims in 100 exposures:
+
+```text
+Beta(2, 18)   → posterior Beta(17, 103), mean ≈ 14.2%
+Beta(20, 180) → posterior Beta(35, 265), mean ≈ 11.7%
+```
+
+The more concentrated prior pulls the posterior more strongly toward 10%. Choose prior strength carefully, and check whether conclusions change under other plausible priors.
+
+## Python calculation
+
+The `scipy.stats.beta` distribution can calculate the posterior mean and quantiles for this Beta-binomial model. [SciPy Beta distribution documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.beta.html)
+
+```python
+from scipy.stats import beta
+
+prior_alpha = 2
+prior_beta = 18
+claims = 15
+exposures = 100
+
+posterior_alpha = prior_alpha + claims
+posterior_beta = prior_beta + exposures - claims
+
+posterior_mean = beta.mean(posterior_alpha, posterior_beta)
+credible_interval = beta.ppf(
+    [0.025, 0.975],
+    posterior_alpha,
+    posterior_beta,
+)
+
+print("Posterior mean:", posterior_mean)
+print("95% credible interval:", credible_interval)
+```
+
+## How the three parts are used
+
+1. **Choose a prior** based on previous data, domain knowledge, or a weakly informative assumption.
+2. **Specify a likelihood** that matches the data type. For example, use a binomial likelihood for a count of claims out of policy exposures.
+3. **Update to the posterior** after observing data. Summarize it with a mean, median, credible interval, or probability of a decision-relevant range.
+4. **Check the model** by simulating data from the prior and posterior predictive distributions and comparing those simulations with what is plausible or observed.
+
+## Connection to real-world ML
+
+In insurance ML, a prior can stabilize estimates for small regions or products, the likelihood describes observed claims given their exposures, and the posterior gives updated uncertainty about each group’s claim rate. Hierarchical models can allow groups to share information while retaining group-specific estimates.
+
+For more complex models, libraries such as **PyMC** use sampling methods such as MCMC to approximate posterior distributions. The same prior-likelihood-posterior structure applies, even when the posterior cannot be written in a simple closed form.
+
+**Interview summary:** The prior represents uncertainty before the current data, the likelihood measures how compatible the observed data is with parameter values, and the posterior combines both to represent updated uncertainty.
+
+# Chapter 10 — Random Variables
+
+A **random variable** assigns a number to the outcome of a random process. It isn’t the same as an ordinary variable whose value we choose; its value depends on what outcome occurs.
+
+For example, after observing one policy period, let `X` equal 1 if the policy had a claim and 0 otherwise. The actual value of X is a **realization** of the random variable.
+
+## Discrete and continuous random variables
+
+A **discrete** random variable has a countable set of possible values. Examples include:
+
+- Number of insurance claims in a month.
+- Number of patients flagged by a classifier.
+- Number of heads in 10 coin tosses.
+
+A **continuous** random variable can take any value in a range. Examples include:
+
+- House sale price.
+- Time until a claim is reported.
+- A measured blood pressure value.
+
+## Probability mass function (PMF)
+
+For a discrete random variable X, the PMF gives the probability of each possible value:
+
+```text
+pₓ(x) = P(X = x)
+```
+
+All possible values’ probabilities must add to 1:
+
+```text
+Σₓ P(X = x) = 1
+```
+
+For example, if one policy has a 10% claim probability, define X as 1 for a claim and 0 otherwise:
+
+```text
+P(X = 1) = 0.10
+P(X = 0) = 0.90
+```
+
+## Probability density function (PDF)
+
+For a continuous random variable, the PDF describes how probability is distributed across values. A PDF value is a **density**, not the probability of exactly that value. Probabilities come from areas over intervals:
+
+```text
+P(a ≤ X ≤ b) = ∫ₐᵇ fₓ(x) dx
+```
+
+For a continuous variable, the probability of exactly one value is zero:
+
+```text
+P(X = x) = 0
+```
+
+For example, a model’s predicted distribution for house price can assign probability to a price interval, such as between $400,000 and $450,000, rather than to one exact price.
+
+## Cumulative distribution function (CDF)
+
+The CDF gives the probability that the random variable is at most a value x:
+
+```text
+Fₓ(x) = P(X ≤ x)
+```
+
+For a discrete variable, it adds PMF values up to x. For a continuous variable, it is the area under the PDF up to x. The CDF is useful for answering questions such as “What is the chance total claims are no more than 20?”
+
+## Expected value
+
+The **expected value** is the long-run average value over many repetitions. It does not have to be a value that can occur in one trial.
+
+For a discrete variable:
+
+```text
+E[X] = Σₓ x × P(X = x)
+```
+
+For a continuous variable:
+
+```text
+E[X] = ∫₋∞^∞ x × fₓ(x) dx
+```
+
+If a policy has a 10% chance of one claim and otherwise has zero claims, the expected number of claims for that policy is:
+
+```text
+E[X] = 1 × 0.10 + 0 × 0.90 = 0.10 claims
+```
+
+That doesn’t mean a single policy has 0.10 of a claim. It means the average across many comparable policies is 0.10 claims per policy period.
+
+## Variance and standard deviation
+
+**Variance** measures how spread out a random variable’s values are around its expected value:
+
+```text
+Var(X) = E[(X − E[X])²]
+```
+
+**Standard deviation** is the square root of variance:
+
+```text
+SD(X) = √Var(X)
+```
+
+For a binary claim indicator with probability `p`:
+
+```text
+E[X] = p
+Var(X) = p × (1 − p)
+```
+
+At `p = 0.10`, the variance is `0.10 × 0.90 = 0.09`, and the standard deviation is 0.30.
+
+For the number of claims across 100 independent policies, the count is binomial:
+
+```text
+N ~ Binomial(n = 100, p = 0.10)
+E[N] = n × p = 10 claims
+Var(N) = n × p × (1 − p) = 9
+SD(N) = 3 claims
+```
+
+## How random variables are used in ML
+
+In supervised learning, the target `Y` is treated as a random variable, and the model uses features `X` to predict something about its distribution.
+
+- In regression with squared-error loss, the ideal prediction is the conditional mean `E[Y | X = x]`.
+- In binary classification, the model often estimates the conditional probability `P(Y = 1 | X = x)`.
+- In probabilistic forecasting, the model may estimate a full distribution for the target so uncertainty and prediction intervals can be reported.
+
+## Python simulation
+
+This uses NumPy to simulate claim counts for 100,000 groups of 100 policies, with a 10% claim probability for each independent policy. The simulated mean should be close to 10 claims and the variance close to 9.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+claim_counts = rng.binomial(n=100, p=0.10, size=100_000)
+
+print("Simulated mean:", claim_counts.mean())
+print("Simulated variance:", claim_counts.var())
+```
+
+The simulation depends on the assumptions: each policy has the same claim probability, and policy outcomes are independent. If policies share weather or other risk factors, their claims may be dependent, and this binomial model may understate variation.
+
+**Interview summary:** A random variable maps random outcomes to numbers. Its distribution is described with a PMF for discrete values or a PDF for continuous values; expectation describes its average, and variance describes its spread.
+
+# Chapter 11 — Expected Value
+
+The **expected value** of a random variable is its probability-weighted average over all possible outcomes. It describes the long-run average across many repetitions. It does not have to be a value that can occur in one trial.
+
+## Discrete random variables
+
+If X has possible values `x` with probabilities `P(X = x)`, then:
+
+```text
+E[X] = Σₓ x × P(X = x)
+```
+
+Each possible outcome is multiplied by its probability, and those weighted outcomes are added.
+
+### Example: a fair die
+
+A fair six-sided die has outcomes 1 through 6, each with probability `1/6`:
+
+```text
+E[X] = 1 × (1/6) + 2 × (1/6) + 3 × (1/6)
+     + 4 × (1/6) + 5 × (1/6) + 6 × (1/6)
+     = 3.5
+```
+
+You can’t roll a 3.5. It is the average result you’d approach over many rolls.
+
+## Continuous random variables
+
+For a continuous variable with probability density `fₓ(x)`, expected value is:
+
+```text
+E[X] = ∫₋∞^∞ x × fₓ(x) dx
+```
+
+The integral adds up each possible value weighted by its density.
+
+## Example: expected insurance claims cost
+
+Suppose each of 100 policies has a 10% chance of a claim, and the claim payout is $20,000 whenever a claim occurs. For one policy, the payout is $20,000 with probability 0.10 and $0 otherwise:
+
+```text
+Expected payout per policy
+= (0.10 × $20,000) + (0.90 × $0)
+= $2,000
+```
+
+For 100 policies, the expected total payout is:
+
+```text
+Expected total payout = 100 × $2,000 = $200,000
+```
+
+That is a long-run average, not a promise that exactly $200,000 will be paid in a particular period.
+
+## Linearity of expected value
+
+Expected values add even when the random variables are dependent:
+
+```text
+E[X + Y] = E[X] + E[Y]
+```
+
+More generally:
+
+```text
+E[aX + bY + c] = aE[X] + bE[Y] + c
+```
+
+This is useful when calculating expected totals across policies, customers, or model outcomes. Independence is not required for this rule.
+
+## Expected value conditional on features
+
+In ML, the expected target value given features `X = x` is:
+
+```text
+E[Y | X = x]
+```
+
+For regression with **squared-error loss**, the ideal prediction is the conditional mean `E[Y | X = x]`. If the target is binary and coded 0 or 1, then:
+
+```text
+E[Y | X = x] = P(Y = 1 | X = x)
+```
+
+For example, if `Y = 1` means a policy makes a claim, a classifier’s estimated claim probability is also the expected value of that 0/1 target. With **absolute-error loss**, the conditional median is the optimal prediction instead of the conditional mean.
+
+## NumPy simulation
+
+This simulates aggregate payouts for 100 policies over 100,000 periods. Each policy independently has a 10% chance of a $20,000 claim. The simulated average total should be close to the theoretical expected total of $200,000.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+n_periods = 100_000
+n_policies = 100
+claim_probability = 0.10
+claim_payout = 20_000
+
+claim_counts = rng.binomial(
+    n=n_policies,
+    p=claim_probability,
+    size=n_periods,
+)
+total_payouts = claim_counts * claim_payout
+
+print("Simulated average total payout:", total_payouts.mean())
+print("Theoretical expected total payout:",
+      n_policies * claim_probability * claim_payout)
+```
+
+The simulation average won’t usually equal the expectation exactly. As the number of simulated periods grows, it will generally get closer.
+
+**Interview summary:** Expected value is a probability-weighted average. In regression, squared-error training targets the conditional expected value of the outcome given the features; for a binary 0/1 target, that expectation is the positive-class probability.

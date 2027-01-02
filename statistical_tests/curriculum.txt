@@ -169,4 +169,49 @@ Questions:
 2.
 
 
+Machine Learning related concepts:
+Priority 1
+ML Infrastructure and MLOps
+
+This is a valuable extension of your existing Python, SQL, BigQuery, and ML experience.
+
+Learn:
+- Docker and Kubernetes
+- MLflow
+- Kubeflow
+- Vertex AI
+- Model serving using FastAPI
+- CI/CD using GitHub Actions
+- Model monitoring and data drift
+- Distributed model training
+
+Priority 2
+LLMs and Applied AI
+
+Learn:
+- Transformer architecture
+- Attention mechanisms
+- Embeddings
+- Vector databases
+- RAG architectures
+- Agentic AI
+- Tool calling
+- LLM evaluation
+- Fine-tuning (LoRA, QLoRA)
+- Multi-agent architectures
+
+Priority 3
+Reinforcement Learning
+
+Learn:
+- Markov Decision Processes
+- Bellman equations
+- Value functions
+- Q-learning
+- Deep Q Networks (DQN)
+- Policy gradients
+- Actor-Critic
+- PPO (Proximal Policy Optimization)
+
+**--------------------**
 
