@@ -666,3 +666,552 @@ Sensitivity and specificity start with the patients’ actual conditions:
 PPV and NPV depend on how common heart disease is in the population being evaluated. If disease is rare, a positive prediction may be less likely to be correct, even if the model’s sensitivity and specificity stay the same. This is why predictive values from one test population may not transfer directly to another.
 
 In practice, PPV helps estimate how trustworthy a positive flag is, while NPV helps estimate how reassuring a negative prediction is. For medical decisions, these model metrics should be interpreted with the intended use and population in mind.
+
+# Chapter 9 — Base-Rate Fallacy
+
+The **base-rate fallacy** happens when we judge how likely something is while ignoring how common it was before we saw new evidence.
+
+In ML, the “base rate” is often the **prevalence** of the positive class: the fraction of cases that actually have the condition. A test can catch most positive cases and correctly clear most negative cases, yet a positive prediction can still often be a false alarm when the condition is rare.
+
+## Heart disease screening example
+
+Imagine a population of **10,000 people** where 1% have heart disease. A screening model has:
+
+- **90% sensitivity:** it flags 90% of people who have disease.
+- **90% specificity:** it correctly clears 90% of people who don’t have disease.
+
+That gives:
+
+| Actual condition | Model flags disease | Model says no disease | Total |
+|---|---:|---:|---:|
+| Has disease | 90 | 10 | 100 |
+| No disease | 990 | 8,910 | 9,900 |
+
+The model flags **1,080 people** in total, but only **90** of them actually have disease.
+
+```text
+PPV = 90 / 1,080 ≈ 8.3%
+```
+
+So despite 90% sensitivity and 90% specificity, only about **8% of positive flags** are true cases in this low-prevalence population. Thinking “the model is 90% accurate, so a positive means there’s a 90% chance of disease” would ignore the base rate.
+
+## Why prevalence changes predictive value
+
+With the same sensitivity and specificity, suppose disease prevalence is 20% instead. Among 10,000 people, there would be 2,000 cases and 8,000 non-cases:
+
+- The model flags 1,800 people with disease.
+- It falsely flags 800 people without disease.
+- Of 2,600 total positive flags, 1,800 are true cases.
+
+```text
+PPV = 1,800 / 2,600 ≈ 69.2%
+```
+
+The model’s sensitivity and specificity stayed at 90%, but PPV changed because the condition was more common.
+
+## Relevance to ML
+
+When evaluating a classifier, consider whether the test set’s class prevalence matches the population where the model will be used. If prevalence changes, **precision/PPV and NPV can change too**, even if sensitivity and specificity remain similar.
+
+For a model used to support decisions, don’t interpret a score or positive prediction using accuracy alone. Check the class’s base rate, the model’s performance, and whether predicted probabilities are calibrated for the target population.
+
+# Chapter 10 — Regression Metrics and Actual vs. Expected
+
+For a housing model, **actual** is the observed sale price and **expected** means the model’s predicted price. I’ll use “expected” in that common actual-versus-predicted sense here.
+
+Consider three houses, with prices in thousands of dollars:
+
+| Actual price | Predicted price | Error: actual − predicted |
+|---:|---:|---:|
+| 300 | 280 | +20 |
+| 200 | 220 | −20 |
+| 500 | 450 | +50 |
+
+A **positive error** means the model underpredicted the price; a **negative error** means it overpredicted. These errors are also called **residuals**.
+
+## R² score
+
+R² compares the model’s squared errors with a simple baseline that always predicts the average actual price.
+
+```text
+R² = 1 − (sum of squared model errors / sum of squared errors from the actual mean)
+```
+
+For this example, the actual mean is about $333.3k. The model’s squared errors add to 3,300 (thousand dollars)²; the mean-prediction baseline’s squared errors add to about 46,666.7 (thousand dollars)².
+
+```text
+R² ≈ 1 − (3,300 / 46,666.7) ≈ 0.929
+```
+
+So R² is about **0.93**. On this sample, the model reduces squared error by about 92.9% compared with predicting the mean for every house.
+
+R² is unitless and can be negative if the model does worse than that mean baseline. It doesn’t mean the model is “92.9% accurate,” and by itself it doesn’t show the typical size of a price error.
+
+## Mean Absolute Error (MAE)
+
+MAE is the average size of the errors, ignoring whether the model overpredicted or underpredicted.
+
+```text
+MAE = average of |actual − predicted|
+```
+
+Here the absolute errors are $20k, $20k, and $50k:
+
+```text
+MAE = (20 + 20 + 50) / 3 = $30k
+```
+
+**Interpretation:** The model’s predictions miss the actual prices by $30k on average. MAE is useful because it uses the same units as the target and is relatively less affected by a few very large errors than MSE.
+
+## Mean Squared Error (MSE)
+
+MSE squares each error before averaging:
+
+```text
+MSE = average of (actual − predicted)²
+```
+
+```text
+MSE = (20² + 20² + 50²) / 3
+    = 1,100 (thousand dollars)²
+```
+
+Because errors are squared, a large miss counts much more than a small one. MSE is useful when large mistakes should be penalized heavily, but its squared units are harder to interpret. **RMSE** is the square root of MSE and returns to the target’s units.
+
+## Mean Squared Log Error (MSLE)
+
+MSLE squares the differences between the log-transformed actual and predicted values:
+
+```text
+MSLE = average of (log(1 + actual) − log(1 + predicted))²
+```
+
+For the three example houses, MSLE is about **0.0083** when prices are expressed consistently.
+
+MSLE focuses more on relative differences than raw dollar differences. For example, a $20k error on a $200k house is proportionally larger than a $20k error on a $1M house. Use it when relative error matters and the actual and predicted values are nonnegative. Its value is not in dollars, so it can be less intuitive to explain.
+
+## WMAPE
+
+Weighted Mean Absolute Percentage Error (WMAPE), also called WAPE, compares total absolute error with total actual values:
+
+```text
+WMAPE = sum of absolute errors / sum of actual values × 100%
+```
+
+For the example:
+
+```text
+WMAPE = (20 + 20 + 50) / (300 + 200 + 500) × 100% = 9%
+```
+
+**Interpretation:** Across these houses, the total absolute prediction error is 9% of the total actual prices. WMAPE is useful for summarizing aggregate relative error, especially when the target is nonnegative. It is undefined when the sum of actual values is zero.
+
+## Which metric should you emphasize?
+
+For house-price predictions:
+
+- Use **MAE** when you want a typical error in dollars.
+- Use **RMSE** or **MSE** when large misses deserve extra penalty.
+- Use **R²** to compare against the mean-prediction baseline.
+- Use **MSLE** when proportional errors matter and values are nonnegative.
+- Use **WMAPE** for an aggregate percentage-style error.
+
+These metrics answer different questions, so it’s common to report more than one—for example, **MAE in dollars plus R²**. This three-house example only illustrates the calculations; a real evaluation needs a sufficiently large held-out test set.
+
+# Chapter 11 — When Should We Log-Transform a Feature or the Target?
+
+A log transform compresses large values more than small ones. It can help when values are strongly right-skewed or when a relationship is multiplicative. Whether you transform a **feature** or the **target** depends on what you want to change.
+
+## Log-transform a feature
+
+In a housing model, features such as **lot size**, **household income**, or **distance to a city** may have a long right tail: most values are moderate, with a few very large ones.
+
+Transforming a feature, such as:
+
+```text
+log_lot_size = log(lot_size)
+```
+
+can:
+
+- Reduce the influence of very large feature values.
+- Represent diminishing returns. For example, adding 500 square feet may matter more for a small house than for a very large one.
+- Make a curved relationship between a feature and price closer to linear for models that benefit from that.
+
+The log doesn’t guarantee better predictions. Compare the transformed and untransformed versions using validation data.
+
+## Log-transform the target
+
+You might transform **house price** if it is strongly right-skewed, if prediction errors tend to grow with price, or if relative errors matter more than dollar errors.
+
+```text
+log_price = log(price)
+```
+
+The model then learns to predict log price. To return predictions to dollars, apply the inverse transform:
+
+```text
+predicted_price = exp(predicted_log_price)
+```
+
+If prices can be zero, use `log1p(price)` and reverse it with `expm1()`. Logs can’t be applied directly to negative values.
+
+A model trained on log price focuses more on proportional differences. Being off by $20,000 matters more for a $200,000 house than for a $1,000,000 house. If your goal is minimizing dollar errors, evaluate predictions back in dollars with MAE or RMSE. Also, simply applying `exp()` to predicted log values generally estimates a median-like value under common log-error assumptions; it may underestimate the arithmetic mean price. That distinction matters if your goal is estimating expected total value.
+
+## What coefficients mean
+
+- With **log target and untransformed feature**, a coefficient describes a multiplicative price change for a one-unit feature increase. For example, a coefficient of `0.04` corresponds to about a 4% change in price.
+- With **log target and log feature**, the coefficient is an elasticity. A coefficient of `0.8` means a 1% increase in the feature is associated with about a 0.8% increase in price.
+
+These are interpretations of the model relationship; they don’t establish that changing the feature causes the price change.
+
+## Practical guide
+
+Try logging a feature when it is highly skewed or you expect diminishing returns. Try logging the target when it is positive, strongly right-skewed, or when relative errors are the main concern. Use `log1p` when zeros are valid. Keep the original and transformed options in your validation comparison, and choose based on the error measure that matches your real goal.
+
+# Chapter 12 — A/E (Actual/Expected) and WMAPE
+
+Using your definition, **A/E** compares the total actual values with the total expected (predicted) values:
+
+```text
+A/E = sum of actual values / sum of expected values
+```
+
+An A/E of **1.0** (or 100%) means the totals match. Above 1.0 means actuals exceeded expected values overall, so the model underpredicted the total. Below 1.0 means it overpredicted the total.
+
+## Why A/E alone can be misleading
+
+A/E summarizes **overall bias**, but it doesn’t show how far individual predictions are from their actual values. Overpredictions and underpredictions can cancel out.
+
+Suppose two homes have these prices, in thousands:
+
+| Actual | Expected |
+|---:|---:|
+| 100 | 200 |
+| 900 | 800 |
+
+The totals are both 1,000, so:
+
+```text
+A/E = 1,000 / 1,000 = 1.0
+```
+
+That looks perfectly balanced overall. But each prediction is off by $100,000.
+
+## WMAPE shows the size of the errors
+
+WMAPE totals the absolute errors, so overpredictions cannot cancel out underpredictions:
+
+```text
+WMAPE = sum of |actual − expected| / sum of actual × 100%
+```
+
+For those two homes:
+
+```text
+WMAPE = (100 + 100) / 1,000 × 100% = 20%
+```
+
+So the model’s A/E is 1.0, showing no overall bias, while its WMAPE is 20%, showing substantial prediction error.
+
+## How to use them together
+
+- **A/E:** Are the predicted totals systematically too low or too high?
+- **WMAPE:** How large are the absolute errors relative to total actual values?
+
+For the housing example from Chapter 10, actual prices total $1,000k and predicted prices total $950k. A/E is about **1.053**, indicating that actual total value is about 5.3% higher than expected. WMAPE is **9%**, showing the aggregate size of the absolute errors.
+
+Use both when aggregate calibration matters: A/E describes direction of total bias; WMAPE describes error magnitude. WMAPE also has limits—it weights larger actual values more and is undefined when the sum of actual values is zero.
+
+A/E definitions can vary: some reports use the ratio of totals, while others average individual actual-to-expected ratios. Check which definition your project uses before comparing A/E values.
+
+# Chapter 13 — Seasonality and Trend in Insurance Data
+
+A **trend** is the long-term direction or change in a time series. **Seasonality** is a pattern that repeats at a known, fixed calendar interval—such as each week, month, quarter, or year.
+
+They can happen at the same time. When a stakeholder says **“seasonal trend,”** they may mean that a measure has an underlying trend plus a repeating seasonal pattern. The phrase can also mean a trend that changes by season, so it’s useful to ask what they mean by it.
+
+## Insurance example
+
+Imagine monthly motor claims have a recurring winter peak, while the overall number of claims grows each year:
+
+| Month | Year 1 claims | Year 2 claims |
+|---|---:|---:|
+| January | 1,000 | 1,100 |
+| July | 700 | 770 |
+| December | 1,200 | 1,320 |
+
+December is higher than July in both years: that repeating difference is **seasonality**. Claims are also higher in Year 2 across the months: that longer-term rise is a **trend**.
+
+The observed data can be thought of as:
+
+```text
+Observed value = trend + seasonal pattern + irregular variation
+```
+
+That is an **additive** view: seasonal changes are roughly the same absolute size over time. If the seasonal swings grow as the overall level grows, a **multiplicative** view may fit better:
+
+```text
+Observed value = trend × seasonal pattern × irregular variation
+```
+
+## What seasonality might mean in insurance
+
+Repeating patterns can come from different sources:
+
+- **Claims:** winter driving conditions, storm seasons, or holiday travel.
+- **Policies and premiums:** renewal cycles, annual enrollment windows, or planned rate changes.
+- **Healthcare or travel coverage:** recurring enrollment, travel, or service-use patterns.
+- **Loss ratios:** a repeating loss pattern, changes in earned premium, or both.
+
+A seasonal pattern doesn’t automatically mean risk itself changes. If an insurer has more active policies during one season, claim **counts** may rise because there is more exposure. For fair comparisons, look at a rate such as claims per policy or per exposure unit, as well as the count.
+
+## Separate recurring patterns from one-off changes
+
+A storm may cause a sharp increase in claims in one month. That is a shock; it is not evidence of seasonality unless similar increases recur in the same season across years.
+
+Also check for changes in the data-generating process:
+
+- Claim reporting and settlement delays can make recent periods look artificially low.
+- Inflation, pricing changes, new regulations, or a change in the insured population can create a trend.
+- A catastrophe can shift results without forming a repeating pattern.
+- Unequal days or business days across months can affect raw counts.
+
+For insurance claims, distinguish the **time the event happened** from the **time the claim was reported or paid**. Mixing those timelines can make a pattern hard to interpret.
+
+## How to investigate with your data
+
+1. Plot the measure over time, using a consistent interval such as month.
+2. Compare the same month or season across multiple years.
+3. Check both raw counts and exposure-adjusted rates.
+4. Look for one-off shocks, reporting delays, and business changes before calling a pattern seasonal.
+5. If forecasting, use a chronological holdout and compare against a simple seasonal baseline—for example, predicting this January from last January.
+
+A useful stakeholder follow-up is: **“Which measure and time period do you mean by seasonal trend—monthly claim counts, claim frequency, severity, premium, or loss ratio?”** That helps distinguish a repeating calendar pattern from a long-term movement in the business.
+
+## Chapter 13.1 — Is a Seasonal Trend a Pattern That Happens Often?
+
+Yes. If movie attendance reliably rises on weekends and falls on weekdays, that’s a **weekly seasonal pattern** in the data. In time-series analysis, “seasonal” means repeating at a regular calendar interval; it doesn’t only mean spring, summer, fall, or winter.
+
+The key is that the pattern repeats predictably. One unusually busy weekend because a popular movie opened is a **one-off event**, not seasonality.
+
+And **trend** is separate: if theatre attendance is generally increasing year over year, that’s an upward trend. If attendance is increasing over the years *and* higher every weekend, the data has both a trend and weekly seasonality.
+
+# Chapter 14 — Seasonal vs. Unseasonal Time Series
+
+A time series is **seasonal** when it has a pattern that repeats at a regular calendar interval. A series is **unseasonal** when there is no stable, repeating pattern at that interval.
+
+“Seasonal” is broader than weather seasons. The repeating interval could be:
+
+- Every 7 days: a weekday/weekend pattern
+- Every 12 months: an annual pattern in monthly data
+- Every 4 quarters: an annual pattern in quarterly data
+- Every 24 hours: an hourly daily pattern
+
+Seasonality is about **repetition**, not simply a long-term increase or decrease.
+
+## Example: seasonal insurance claims
+
+Suppose an insurer sees more motor claims in winter and fewer in summer, and this pattern repeats each year:
+
+| Month | Year 1 claims | Year 2 claims |
+|---|---:|---:|
+| January | 1,000 | 1,100 |
+| April | 800 | 880 |
+| July | 600 | 660 |
+| October | 1,200 | 1,320 |
+
+The same parts of the year are high and low in both years, so the series has **annual seasonality**. The overall level also rose in Year 2, so it has an **upward trend as well**. A series can be seasonal and trending at the same time.
+
+## Example: unseasonal, but still changing
+
+Suppose claims rise steadily over several years, but there is no consistent month or quarter that is repeatedly higher or lower. That series may have a **trend without seasonality**.
+
+Unseasonal does **not** mean constant or pattern-free. The series can still have:
+
+- A long-term trend
+- Random variation
+- One-off shocks, such as a major storm
+- Longer-term cycles that don’t repeat at a fixed calendar interval
+
+A storm spike in one December is not enough to establish December seasonality. You’d want to see a similar pattern recur across years.
+
+## How to tell whether a series is seasonal
+
+1. **Plot the series over time.** Look for recurring peaks and dips at the same calendar positions.
+2. **Compare matching periods across years.** For monthly data, compare January with other Januaries, February with other Februaries, and so on.
+3. **Check for confounders.** In insurance data, raw claims can rise because there are more policies in force. Compare claims per exposure as well as counts.
+4. **Check data timing and completeness.** Claim reporting delays can make recent periods look unusually low. Use a consistent basis, such as accident month or report month.
+5. **Compare forecasts.** Test a model with seasonal patterns against a nonseasonal baseline on later time periods.
+
+Time-series tools can help, too: seasonal plots, decomposition, and autocorrelation at seasonal lags can reveal repeated structure. For monthly data with annual seasonality, a seasonal lag is 12 months; for daily data with a weekly pattern, it is 7 days.
+
+## What “seasonal adjustment” means
+
+A seasonal series may be split into components:
+
+```text
+Observed value = trend + seasonal component + irregular component
+```
+
+A **seasonally adjusted** series has the estimated recurring seasonal component removed. It can make the underlying trend easier to see. Keep the original values too: the seasonal pattern may matter for staffing, pricing, claims planning, or other operational decisions.
+
+In practice, seasonality is rarely a perfect yes/no property. A pattern may be strong, weak, changing over time, or different across regions and product lines. Check whether it repeats consistently enough to help explain or predict the measure.
+
+# Chapter 15 — Bias vs. Variance
+
+In machine learning, **bias** and **variance** describe two different reasons a model can make errors on new data.
+
+- **High bias:** The model is too simple to learn the important patterns. This is **underfitting**.
+- **High variance:** The model learns the training data too closely, including quirks that don’t repeat in new data. This is **overfitting**.
+
+For housing prices, a very shallow decision tree might miss important relationships between size, location, and price: high bias. A very deep tree might memorize the training houses and perform poorly on new ones: high variance.
+
+![Schematic bias–variance and learning-curve plots](figures/bias-variance-diagnostics.png)
+
+The plots are **illustrative**, not results from a trained model.
+
+## The tradeoff
+
+As model complexity increases, bias often falls because the model can fit more patterns. Variance often rises because the model becomes more sensitive to the particular training examples. For squared-error regression, this is often summarized as:
+
+```text
+Expected prediction error ≈ bias² + variance + irreducible noise
+```
+
+The first plot shows the usual idea: the total test error can reach a minimum between a model that is too simple and one that is too complex. More complexity isn’t automatically better.
+
+## How to diagnose them
+
+For a real housing model, plot **training error** and **validation error** as you train on increasingly large samples. Use the same metric throughout, such as MAE or RMSE, and average results across several cross-validation splits for stability.
+
+- **Likely high bias:** Training and validation errors are both high and fairly close. The model isn’t fitting the training data well, and more data alone may not help much.
+- **Likely high variance:** Training error is low, but validation error is much higher. The model fits its training examples well but doesn’t generalize as well.
+- **A narrowing gap as data grows:** More training examples may be helping reduce variance.
+
+These patterns are clues, not a perfect measurement of bias and variance. One train/validation split can be noisy; use cross-validation when you can.
+
+## What to try
+
+If the pattern suggests **high bias**, try a more flexible model, useful features or interactions, or less regularization. If it suggests **high variance**, try more representative training data, a simpler model, stronger regularization, or fewer noisy features.
+
+Bias and variance also have statistical definitions: bias is a systematic offset from the true value, while variance is how much an estimate changes across samples. In day-to-day ML, train and validation curves are practical diagnostics for the related generalization problems.
+
+# Chapter 16 — How to Identify Bias and Variance
+
+**Yes, underfitting and overfitting are the practical symptoms we use to diagnose high bias and high variance.** We look at how the model performs on its training data compared with data it didn’t train on.
+
+Use the **same metric** for both—for example, MAE for a housing-price model—and compare against a reasonable baseline.
+
+| Training error | Validation error | Likely diagnosis |
+|---|---|---|
+| High | High and close to training error | **High bias / underfitting:** the model is missing patterns even in its training data |
+| Low | Much higher than training error | **High variance / overfitting:** the model fits the training examples but doesn’t generalize well |
+| Low | Low and close to training error | The model is fitting and generalizing well |
+
+For example:
+
+- Training MAE **$120k**, validation MAE **$125k**: the errors are close, but both are high relative to the baseline. This suggests **high bias**.
+- Training MAE **$20k**, validation MAE **$80k**: the large gap suggests **high variance**.
+- Training MAE **$25k**, validation MAE **$28k**: both are low and close, suggesting better generalization.
+
+“High” and “low” depend on the problem. A $20k error might be acceptable for one use and far too large for another, so compare against a baseline and the business goal.
+
+## A practical way to check
+
+1. Train the model on the training split.
+2. Measure error on the training data.
+3. Measure error on validation data, or across cross-validation folds.
+4. Plot both errors as the number of training examples increases.
+5. Also compare models with different complexity or regularization.
+
+If the training and validation curves stay high and close together, the model may have too much bias. If training error is low while validation error remains much higher, it may have too much variance. Cross-validation helps check that the gap isn’t just caused by one lucky or unlucky split.
+
+These are **diagnostic clues**, not direct measurements of theoretical bias and variance. They can also be affected by data quality, an unrepresentative validation set, or a shift between training and deployment data. A high validation error doesn’t automatically mean overfitting if the validation data comes from a different population.
+
+# Chapter 17 — Do We Need to Try Many Models?
+
+**Not necessarily.** You should compare a small, sensible set of models, but you don’t need to try every algorithm before making a conclusion. The goal is to test a few credible options fairly and use evidence to decide.
+
+One important correction: **high bias or high variance isn’t fixed by the model’s name alone.** It depends on the model’s settings, features, training data, and the complexity of the problem.
+
+For example:
+
+- A **shallow decision tree** may be too simple to capture useful patterns, giving high bias.
+- A very deep tree may fit the training examples closely but perform worse on new examples, giving high variance.
+- **XGBoost** can reduce bias by learning complex patterns, but it can also overfit. Shallow trees, regularization, and subsampling can help control variance.
+
+So on the same dataset, these models can behave differently—but the dataset itself also affects the result. A complex model doesn’t automatically have high variance, and a decision tree doesn’t automatically have high bias.
+
+## A practical comparison plan
+
+1. **Choose the right metric** for the task and intended use.
+2. **Set a baseline**, such as predicting the majority class for classification.
+3. **Choose a small set of plausible models**, such as a simple model, a decision tree, and a regularized ensemble.
+4. **Compare them using the same data split or cross-validation setup.** For classification, inspect training and validation performance, such as error or log loss, to look for underfitting and overfitting.
+5. **Tune the most promising candidates** based on validation results.
+6. **Evaluate the selected approach once on an untouched test set** for a final estimate.
+
+Repeatedly trying models and settings against the same test set can make the reported result too optimistic. If you need a reliable comparison while also doing extensive tuning, nested cross-validation is one option.
+
+The conclusion can be “this model performed better under this evaluation plan,” rather than “this model is always best.” That keeps the claim tied to the data, metric, and conditions you actually tested.
+
+# Chapter 19 — Improving Regression Errors in Specific Time Periods
+
+Your overall **A/E of 0.987 is close to 1**, but it can hide periods where predictions are consistently too high or too low. A/E and WMAPE show different things:
+
+- **A/E = actual / expected.** Above 1 means the model underpredicted the total; below 1 means it overpredicted.
+- **WMAPE** shows the size of absolute errors relative to actual values. It doesn’t let overpredictions cancel out underpredictions.
+
+So an overall A/E close to 1 does **not** guarantee small errors in every period.
+
+## Start with period-level diagnostics
+
+Calculate A/E and WMAPE for each month or quarter, alongside actual totals, predicted totals, and exposure or number of policies.
+
+| Period | Actual | Predicted | A/E | What it suggests |
+|---|---:|---:|---:|---|
+| Period 1 | 100 | 111 | 0.90 | Overprediction |
+| Period 2 | 110 | 100 | 1.10 | Underprediction |
+| **Total** | **210** | **211** | **1.00** | Totals nearly match |
+
+The two periods’ biases mostly cancel in the total. WMAPE would still show that the predictions missed by 21 in total, or **10% of actuals**.
+
+Check whether the high-error periods have enough observations to trust the result. A/E for a small month or a small product segment can move sharply based on only a few claims.
+
+## What may cause the pattern?
+
+For insurance data, investigate:
+
+- **Seasonality:** recurring month, quarter, weather, or renewal effects.
+- **Exposure changes:** more policies can mean more claims, without higher risk per policy.
+- **Portfolio mix:** changes in geography, product, customer, or coverage mix.
+- **Claim maturity:** recent accident periods may be underdeveloped because claims haven’t all been reported or settled.
+- **Business or data changes:** pricing, underwriting rules, regulation, inflation, data definitions, or pipeline changes.
+- **Missing predictors:** a recurring period-specific factor may not be represented in the features.
+
+Check which timeline the target uses—such as accident date, report date, or payment date—because reporting and payment delays can create apparent time patterns.
+
+## Ways to reduce errors in those periods
+
+1. **If the same seasonal pattern repeats**, add calendar features or seasonal terms and validate them on later periods.
+2. **If the portfolio mix changed**, add relevant segment or exposure features, or retrain on data that better represents the current book.
+3. **If claim reporting is incomplete**, compare mature periods or adjust for development before judging model error.
+4. **If there is stable period-specific bias and enough data**, consider a period-level calibration factor. Validate it on historical periods and test it on later, untouched data.
+5. **If one or two periods are unusual events**, don’t automatically fit a special correction; decide whether those events are expected to recur.
+
+For a purely aggregate correction, if predictions are uniformly high, multiplying predictions by **0.987** would bring A/E from 0.987 to 1 on that same evaluation set:
+
+```text
+new expected = old expected × 0.987
+```
+
+That only fixes aggregate calibration for those data. It won’t solve offsetting period errors, and applying a factor estimated on training data can overfit.
+
+## Use time-aware validation
+
+Evaluate changes with **rolling or chronological backtests**: train on earlier periods, validate on later ones, and repeat. Keep a final later period untouched for the final evaluation. Track both overall and period-level A/E and WMAPE.
+
+One date check: **January 2022 through December 2025 spans four calendar years** (48 months), not three. If the model truly used three years of training data, verify the date range.
+
+The goal isn’t just to force overall A/E to 1. It’s to find a repeatable cause for the high-error periods and improve their predictions without making other periods worse.
