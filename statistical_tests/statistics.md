@@ -633,3 +633,102 @@ print("P(A or B):", (A | B).mean())
 In a single-label classifier, the predicted classes for one example are mutually exclusive: the model returns one class as its prediction. The class probabilities from `predict_proba()` across all classes should sum to 1. In a multilabel classifier, each label is predicted separately, so multiple labels can be positive at the same time.
 
 **Interview summary:** Mutually exclusive events cannot occur together, so their joint probability is zero and their “or” probability is the sum of their probabilities. They are generally dependent when both events have nonzero probability.
+
+# Chapter 7 — Complementary Events
+
+The **complement** of an event A is the event that **A does not happen**. It is written as `Aᶜ`, `not A`, or sometimes `A'`.
+
+An event and its complement cannot happen at the same time, and one of them must happen:
+
+```text
+A ∩ Aᶜ = ∅
+A ∪ Aᶜ = Ω
+```
+
+Their probabilities therefore add to 1:
+
+```text
+P(A) + P(Aᶜ) = 1
+```
+
+So the probability of the complement is:
+
+```text
+P(Aᶜ) = 1 − P(A)
+```
+
+## Example: rolling a die
+
+Let A be the event “a fair die shows 6.” Its complement is “the die does not show 6.”
+
+```text
+P(A) = 1/6
+P(Aᶜ) = 1 − 1/6 = 5/6
+```
+
+The two probabilities add to 1, because every roll either shows a 6 or does not.
+
+## Using the complement to simplify a probability
+
+“At least one” events can be easier to calculate by first finding the probability of **none** and subtracting from 1.
+
+For n independent trials, each with probability p of an event:
+
+```text
+P(at least one event) = 1 − P(no events)
+                      = 1 − (1 − p)ⁿ
+```
+
+For example, the probability of rolling at least one 6 in four rolls is:
+
+```text
+P(at least one 6) = 1 − P(no 6 in four rolls)
+                  = 1 − (5/6)⁴
+                  = 671/1296 ≈ 0.5177
+```
+
+The repeated-trial formula assumes the rolls are independent and have the same probability p. If independent trials have different event probabilities `p₁, p₂, ..., pₙ`, then:
+
+```text
+P(at least one event) = 1 − ∏ᵢ(1 − pᵢ)
+```
+
+## Complementary events in binary classification
+
+In a binary classification problem, the positive and negative classes are complements. For a patient, “has heart disease” and “does not have heart disease” cannot both be true, and one of them must be true.
+
+For a binary model’s probabilities given features x:
+
+```text
+P(Y = 0 | x) = 1 − P(Y = 1 | x)
+```
+
+If a model assigns a 0.78 probability to the positive class, it assigns 0.22 to the negative class. At a 0.5 decision threshold, the positive probability is higher, so the model predicts the positive class.
+
+In a multiclass problem, the complement of one class is **all the other classes together**. For example:
+
+```text
+P(Y ≠ severe | x) = 1 − P(Y = severe | x)
+```
+
+## Python example
+
+This simulates four die rolls per trial and estimates the chance of at least one 6. It also estimates the complementary event—no 6—and checks that the two estimates add to about 1.
+
+```python
+import numpy as np
+
+rng = np.random.default_rng(42)
+rolls = rng.integers(1, 7, size=(100_000, 4))
+
+at_least_one_six = (rolls == 6).any(axis=1)
+no_six = ~at_least_one_six
+
+print("At least one 6:", at_least_one_six.mean())
+print("No 6:", no_six.mean())
+print("Sum:", at_least_one_six.mean() + no_six.mean())
+```
+
+The estimated probability of at least one 6 should be close to `671/1296`, and the probability of no 6 should be close to `(5/6)⁴`. Simulation estimates vary slightly due to randomness.
+
+**Interview summary:** The complement of A is “not A,” and its probability is `1 − P(A)`. This is especially useful for calculating “at least one” probabilities by first calculating the simpler “none” event.
