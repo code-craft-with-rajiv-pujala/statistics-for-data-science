@@ -356,3 +356,313 @@ Micro recall = **90%**. In single-label multiclass classification, micro precisi
 For multiclass AUC, macro and weighted averages combine the one-versus-rest AUC values calculated for each class. Macro gives each class equal weight; weighted uses each class’s support.
 
 Micro AUC pools class scores and labels before calculating the area under the ROC curve. It cannot be calculated from a confusion matrix alone; it requires model scores or probabilities for the classes, not only the final predicted labels.
+
+## Chapter 6.1 - ROC Curves, Multiclass Evaluation, and Thresholds
+
+### 1. Chapter 6.1 - Can you plot a simple ROC curve for binary class and one more plot for multi class?
+
+Here are two **illustrative** plots. They show the idea; the curves are not calculated from a fitted model or real patient data.
+
+#### Binary classification
+
+Each point represents a different decision threshold. A curve that bends closer to the **top-left corner** has a better true-positive/false-positive tradeoff. This example’s AUC is about **0.82**.
+
+![Illustrative ROC curve for binary classification](figures/roc-binary-illustrative.png)
+
+#### Multiclass classification: one-vs-rest
+
+For each class, the plot treats that class as positive and the other classes as negative. Here, the example AUCs are **0.87** for none, **0.80** for mild, and **0.64** for severe.
+
+![Illustrative one-vs-rest ROC curves for multiclass classification](figures/roc-multiclass-one-vs-rest-illustrative.png)
+
+The separate curves make it easier to see that a model can rank one class well and another less well.
+
+### 2. Question: If i have 3000+ unique values in the target, is it a good idea to use ROC Curve?
+
+Usually, **not as one ROC curve**. If your target has 3,000+ classes, a separate one-vs-rest ROC curve for every class would be hard to inspect, and a single averaged AUC could hide poor performance on important classes.
+
+First check what those target values represent:
+
+- **Distinct categories** (for example, thousands of product IDs): this is an extreme multiclass problem. ROC AUC may be technically computable from class scores, but is often unwieldy and may not answer the useful question.
+- **Ordered or continuous values** (for example, a measured quantity): this may be regression or ordinal prediction, not ordinary multiclass classification. ROC AUC may not be the right metric.
+
+For a genuine many-class classification task, start with a **top-k metric** if the model ranks candidates (such as whether the correct class is in its top 5), plus a confusion matrix or per-class precision/recall for the classes that matter. Macro or weighted summaries can help, but state which one and inspect class-level results. If you do use multiclass ROC AUC, specify the one-vs-rest or one-vs-one method, averaging method, and score inputs.
+
+The number of unique target values alone doesn’t settle it. Are your 3,000+ values **categories**, **ordered levels**, or **numeric measurements**?
+
+### 3. Question: Assume i have 3000+ string based target values. Now, how to validate the model predictions? Should we use Accuracy, Precision, Recall and F1 and ROC?
+
+If each string is a **class label** and every example has exactly one label, this is a **single-label multiclass classification** problem. You can use accuracy, precision, recall, and F1, but for 3,000+ classes you’ll need to choose and report the averages carefully. **ROC AUC is possible, but usually isn’t the first metric I’d choose.**
+
+#### A practical evaluation set
+
+| Metric | What it tells you | Caveat with 3,000+ classes |
+|---|---|---|
+| **Top-1 accuracy** | How often the model’s first choice is exactly correct | Common classes can dominate when labels are imbalanced |
+| **Top-k accuracy** | How often the correct class appears in the model’s top *k* choices | Useful when a person or later step can choose from a shortlist |
+| **Macro F1** | Average F1 when every class gets equal weight | Rare classes with very few test examples can make the score noisy |
+| **Weighted F1** | Average F1 weighted by each class’s number of test examples | Common classes can hide poor performance on rare classes |
+| **Per-class precision and recall** | Which particular classes create false alarms or get missed | Inspect priority classes and classes with enough test examples |
+
+For **single-label multiclass** predictions, micro precision, micro recall, and micro F1 are all equal to top-1 accuracy. So reporting all four usually adds no information.
+
+A strong starting report would include **top-1 accuracy, top-5 accuracy, macro F1, weighted F1, and per-class precision/recall with each class’s support** (its number of test examples). Macro F1 helps expose failures on less common classes; weighted F1 describes performance under the test set’s class mix. Neither replaces checking the classes that matter most to your use case.
+
+#### What about ROC AUC?
+
+You *can* calculate multiclass ROC AUC using one-versus-rest or one-versus-one comparisons, but with 3,000 classes it can be difficult to summarize and interpret. It requires class scores or probabilities—not just the final predicted label—and one-vs-rest can create thousands of curves. A single averaged AUC may obscure classes the model handles poorly.
+
+Consider ROC AUC when **ranking classes by score** is part of the task and you have a clear reason to assess that ranking. If your question is “Did the model choose the right label?” or “Was the right label in its shortlist?”, accuracy and top-k accuracy answer that more directly.
+
+#### Two important checks
+
+First, inspect how many examples each class has. If a class has only one or two examples, its test performance is too uncertain to treat as a reliable estimate. Use a split that respects groups or time when relevant, and make sure the evaluation set represents the predictions you care about.
+
+Second, confirm that the strings really are distinct classes. Normalize spelling, capitalization, whitespace, and aliases where appropriate. If some labels are near-duplicates or belong to a hierarchy, exact-match accuracy may count a nearly correct prediction as fully wrong; a hierarchy-aware metric may be useful alongside it.
+
+**Short answer:** start with top-1 and top-k accuracy, macro and weighted F1, and per-class results. Add ROC AUC only if class ranking is an important question and you can explain which multiclass AUC method you used.
+
+### 4. Out of these, which one I should give more importance? Weighted vs micro vs macro. Explain me the use case and where it should be applied
+
+There isn’t one universally best average. Choose based on **which mistakes matter** and **which classes need to count**.
+
+| Average | Use it when… | Main risk |
+|---|---|---|
+| **Macro** | You want every class to matter equally, including rare classes | Rare classes with very few test examples can make the score noisy |
+| **Weighted** | You want the score to reflect the class frequencies you expect in real use | Common classes can hide very poor results on rare classes |
+| **Micro** | You want one pooled score over all individual predictions | Common classes dominate; in single-label multiclass tasks, micro F1 equals accuracy |
+
+Using the example from before, the model had 90 “none,” 8 “mild,” and 2 “severe” cases—and it missed both severe cases. Its **macro recall was 52.3%**, because the severe class counted as much as the common “none” class. Its **weighted recall and micro recall were both 90%**, because the common class had much more influence and 90 of 100 predictions were correct.
+
+For your **3,000+ class** problem, I’d choose like this:
+
+- If rare labels are important, make **macro F1** a key metric, and inspect per-class results. Check each class’s support so you can see where the estimate is based on very few examples.
+- If you mainly care about performance on the natural mix of future examples, use **weighted F1**—but also report macro F1 so weak rare-class performance doesn’t disappear.
+- If you want a simple pooled summary, report **top-1 accuracy**. In single-label multiclass classification, that already equals micro F1.
+
+**My default recommendation:** report top-1 accuracy, macro F1, weighted F1, and top-k accuracy. Choose one primary metric based on your goal: **macro F1 for equal importance across labels; weighted F1 for the expected real-world class mix.**
+
+### 5. Question: Assume if the precision or recall, either one is more and one is less, lets say, precision is 79% and recall is 85%. Does it mean the model is imbalanced? Can you take an example of multiple values for all accuracy, precision, recall, f1, roc and explain me in detail?
+
+No. **Precision of 79% and recall of 85% does not by itself mean the model or dataset is imbalanced.** They use different denominators:
+
+- Precision asks: *Of the patients the model flagged, how many have heart disease?*
+- Recall asks: *Of the patients who have heart disease, how many did the model flag?*
+
+Their gap reflects the model’s false positives and false negatives, the decision threshold, and how common heart disease is in the evaluated data. Class imbalance means the **actual class counts** differ, such as many more patients without disease than with disease.
+
+#### Example: heart disease classifier
+
+Suppose the test set has **1,000 patients**: 200 with heart disease and 800 without it. At threshold 0.50, the model gets:
+
+|  | Predicted disease | Predicted no disease | Total |
+|---|---:|---:|---:|
+| **Actually has disease** | TP = 170 | FN = 30 | 200 |
+| **Actually no disease** | FP = 45 | TN = 755 | 800 |
+
+That gives:
+
+- **Accuracy:** 925 of 1,000 predictions are correct, so accuracy is **92.5%**.
+- **Precision:** 170 of the 215 patients flagged have disease, so precision is **79.1%**.
+- **Recall (sensitivity):** 170 of the 200 patients with disease are flagged, so recall is **85%**.
+- **F1:** The harmonic mean of precision and recall is **81.9%**.
+- **Specificity:** 755 of the 800 patients without disease are correctly left unflagged, so specificity is **94.4%**.
+
+#### What changes when we move the threshold?
+
+The same model produces scores, and we can classify patients using different cutoffs:
+
+| Threshold | TP | FN | FP | TN | Accuracy | Precision | Recall | F1 | False positive rate |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 0.30 | 190 | 10 | 160 | 640 | 83.0% | 54.3% | 95.0% | 69.1% | 20.0% |
+| 0.50 | 170 | 30 | 45 | 755 | 92.5% | 79.1% | 85.0% | 81.9% | 5.6% |
+| 0.70 | 130 | 70 | 12 | 788 | 91.8% | 91.5% | 65.0% | 76.0% | 1.5% |
+
+Raising the threshold from 0.30 to 0.70 makes the model more cautious about flagging patients. Here, **precision rises**, because fewer healthy patients are flagged, while **recall falls**, because more patients with disease are missed. Accuracy doesn’t have to move in the same direction: in this example it peaks at 0.50.
+
+#### How ROC and AUC fit in
+
+The ROC curve plots **true positive rate (recall)** against **false positive rate** at many thresholds. The table gives three illustrative points:
+
+- Threshold 0.70: FPR 1.5%, TPR 65%
+- Threshold 0.50: FPR 5.6%, TPR 85%
+- Threshold 0.30: FPR 20%, TPR 95%
+
+**AUC** summarizes the ranking performance across thresholds. With these illustrative score groups, the interpolated ROC AUC is about **0.95**. In real evaluation, AUC is calculated from the model scores across all thresholds; it cannot be determined from just one confusion matrix or one threshold.
+
+AUC doesn’t tell you which threshold to deploy. For that, decide what matters more in your use case: catching more disease cases, reducing false alarms, or meeting a required minimum for one metric.
+
+### 6. Question: How do we change the threshold? This is based on predict_proba, let's take a logistic regression model for example. model.fit(X, y), model.score(X, y). Here, how you can change the threshold?
+
+Yes. In scikit-learn, `model.predict()` uses the model’s default decision rule. For binary logistic regression, that’s usually equivalent to predicting class 1 when its probability is at least 0.5. `model.score(X, y)` then calculates accuracy from those default predictions.
+
+To use a different threshold, get the positive-class scores with `predict_proba()`, then compare them with your chosen cutoff:
+
+```python
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score
+
+model = LogisticRegression()
+model.fit(X_train, y_train)
+
+# Probability/score for the positive class (assuming its label is 1)
+positive_probability = model.predict_proba(X_valid)[:, 1]
+
+threshold = 0.70
+y_pred = (positive_probability >= threshold).astype(int)
+
+print("Accuracy:", accuracy_score(y_valid, y_pred))
+print("Precision:", precision_score(y_valid, y_pred))
+print("Recall:", recall_score(y_valid, y_pred))
+print("F1:", f1_score(y_valid, y_pred))
+```
+
+The threshold changes how you turn scores into class labels; it **doesn’t retrain** logistic regression. A threshold of `0.70` means the model predicts class 1 only when its score for class 1 is at least 0.70.
+
+One important detail: `[:, 1]` assumes class 1 is the positive class. Check `model.classes_` if you use different labels, since that tells you the order of the probability columns.
+
+Use validation data to choose the threshold. For example, choose one that reaches your required recall while giving the best precision you can get. Then evaluate that fixed threshold once on a separate test set. Calling `model.score(X, y)` on the same data you fitted on gives training accuracy and can make performance look better than it will be on new data.
+
+### 7. Question: roc_auc_curve() will generate, fpr, tpr and threshold. What is the threshold means here?
+
+In scikit-learn, the function is **`roc_curve()`**. It returns `fpr`, `tpr`, and `thresholds`. The separate function **`roc_auc_score()`** calculates the area under the ROC curve. [scikit-learn `roc_curve` documentation](https://scikit-learn.org/stable/modules/generated/sklearn.metrics.roc_curve.html)
+
+Each threshold is a cutoff applied to the model’s score for the positive class:
+
+> Predict positive when score ≥ threshold; otherwise predict negative.
+
+For logistic regression, that score is usually the positive-class probability from `predict_proba()`. The threshold determines one ROC point:
+
+- **TPR** = recall at that threshold
+- **FPR** = false positive rate at that threshold
+
+For example, with patient probabilities `[0.82, 0.61, 0.34, 0.12]`, a threshold of `0.60` flags the first two patients as positive. A lower threshold would flag more patients; a higher one would flag fewer.
+
+```python
+from sklearn.metrics import roc_curve
+
+positive_scores = model.predict_proba(X_test)[:, 1]
+fpr, tpr, thresholds = roc_curve(y_test, positive_scores)
+
+for false_positive_rate, recall, threshold in zip(fpr, tpr, thresholds):
+    print(threshold, false_positive_rate, recall)
+```
+
+Each array lines up by index: `thresholds[i]` produces `fpr[i]` and `tpr[i]`. Scikit-learn returns thresholds from high to low; the first is infinity, representing a classifier that predicts no cases as positive. The default may omit some redundant collinear ROC points while preserving the curve’s shape.
+
+One correction for your multiclass question: scikit-learn’s `roc_curve()` itself is for **binary classification**. For multiclass AUC, you need a one-versus-rest or one-versus-one approach and `roc_auc_score()` with the appropriate settings.
+
+# Chapter 7 — False Positive Rate and True Positive Rate
+
+These rates describe how a classifier behaves on the **actual** positive and negative cases.
+
+For our heart disease example, **positive** means the patient has heart disease.
+
+## True Positive Rate (TPR)
+
+TPR is also called **sensitivity** or **recall**. It asks:
+
+> Of the patients who truly have heart disease, what fraction did the model flag?
+
+```text
+TPR = TP / (TP + FN)
+```
+
+Using our example, the model caught 170 of the 200 patients with heart disease:
+
+```text
+TPR = 170 / (170 + 30) = 85%
+```
+
+## False Positive Rate (FPR)
+
+FPR asks:
+
+> Of the patients who do not have heart disease, what fraction did the model incorrectly flag?
+
+```text
+FPR = FP / (FP + TN)
+```
+
+The model incorrectly flagged 45 of the 800 patients without heart disease:
+
+```text
+FPR = 45 / (45 + 755) = 5.6%
+```
+
+FPR is the complement of specificity:
+
+```text
+FPR = 1 - Specificity
+```
+
+So, specificity of 94.4% corresponds to an FPR of 5.6%.
+
+## How They Relate to the ROC Curve
+
+An ROC curve plots **FPR on the x-axis** and **TPR on the y-axis**. Each point comes from applying a different decision threshold to the model’s scores.
+
+A useful model aims for **high TPR while keeping FPR low**: it catches many patients who have heart disease without incorrectly flagging too many who don’t. Lowering the threshold usually raises both rates; raising it usually lowers both.
+
+The denominators are the key difference:
+
+- TPR considers all **actual positive** cases: TP + FN.
+- FPR considers all **actual negative** cases: FP + TN.
+
+# Chapter 8 — Positive Predictive Value and Negative Predictive Value
+
+These metrics start from the model’s **predictions** and ask how often they’re correct.
+
+For the heart disease example, **positive** means the model predicts heart disease.
+
+## Positive Predictive Value (PPV)
+
+**PPV** asks:
+
+> Of the patients the model predicted have heart disease, what fraction actually have it?
+
+```text
+PPV = TP / (TP + FP)
+```
+
+Using our earlier example, the model flagged 215 patients: 170 truly had heart disease, and 45 did not.
+
+```text
+PPV = 170 / (170 + 45) = 79.1%
+```
+
+PPV is the same metric as **precision**.
+
+## Negative Predictive Value (NPV)
+
+**NPV** asks:
+
+> Of the patients the model predicted do not have heart disease, what fraction actually do not have it?
+
+```text
+NPV = TN / (TN + FN)
+```
+
+The model predicted “no disease” for 785 patients: 755 truly did not have it, and 30 did.
+
+```text
+NPV = 755 / (755 + 30) = 96.2%
+```
+
+## How They Differ From Sensitivity and Specificity
+
+PPV and NPV start with the model’s predictions:
+
+- **PPV:** among predicted positives, how many are truly positive?
+- **NPV:** among predicted negatives, how many are truly negative?
+
+Sensitivity and specificity start with the patients’ actual conditions:
+
+- **Sensitivity / TPR:** among actual positives, how many did the model catch?
+- **Specificity / TNR:** among actual negatives, how many did the model correctly leave negative?
+
+## Why Prevalence Matters
+
+PPV and NPV depend on how common heart disease is in the population being evaluated. If disease is rare, a positive prediction may be less likely to be correct, even if the model’s sensitivity and specificity stay the same. This is why predictive values from one test population may not transfer directly to another.
+
+In practice, PPV helps estimate how trustworthy a positive flag is, while NPV helps estimate how reassuring a negative prediction is. For medical decisions, these model metrics should be interpreted with the intended use and population in mind.
