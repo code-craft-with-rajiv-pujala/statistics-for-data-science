@@ -732,3 +732,107 @@ print("Sum:", at_least_one_six.mean() + no_six.mean())
 The estimated probability of at least one 6 should be close to `671/1296`, and the probability of no 6 should be close to `(5/6)⁴`. Simulation estimates vary slightly due to randomness.
 
 **Interview summary:** The complement of A is “not A,” and its probability is `1 − P(A)`. This is especially useful for calculating “at least one” probabilities by first calculating the simpler “none” event.
+
+# Chapter 8 — Bayesian Inference
+
+**Bayesian inference** is the process of updating what we believe about an unknown quantity after observing data. It combines a prior belief with a model for how the data could have been generated, then produces a posterior distribution.
+
+```text
+Posterior ∝ Likelihood × Prior
+```
+
+More precisely:
+
+```text
+p(θ | data) = p(data | θ) × p(θ) / p(data)
+```
+
+Here, `θ` is an unknown parameter, such as a claim probability or model coefficient.
+
+- **Prior, `p(θ)`:** uncertainty about the parameter before seeing the current data.
+- **Likelihood, `p(data | θ)`:** how likely the observed data is for each possible value of the parameter.
+- **Posterior, `p(θ | data)`:** updated uncertainty about the parameter after seeing the data.
+- **Evidence, `p(data)`:** a normalizing quantity that makes the posterior integrate or sum to 1.
+
+Bayes’ theorem is the rule used to update the prior into the posterior. Bayesian inference is the broader process: choose a prior and likelihood, update them with data, and interpret the posterior.
+
+## Worked example: claim probability
+
+Suppose `θ` is the chance that a policy has a claim during a fixed period. Before observing this period’s data, we use a Beta prior:
+
+```text
+θ ~ Beta(2, 18)
+```
+
+The prior mean is `2 / (2 + 18) = 0.10`, or 10%.
+
+Now suppose we observe **15 claims across 100 policy exposures**. With a binomial likelihood and Beta prior, the posterior is:
+
+```text
+Posterior = Beta(prior α + claims, prior β + non-claims)
+          = Beta(2 + 15, 18 + 85)
+          = Beta(17, 103)
+```
+
+The posterior mean is:
+
+```text
+17 / (17 + 103) ≈ 0.142
+```
+
+So the updated estimate of the claim probability is about **14.2%**. The posterior is a distribution, not just one estimate, so we can also describe how uncertain that estimate is.
+
+## Credible intervals
+
+A **95% Bayesian credible interval** is an interval containing 95% of the posterior probability, given the model, prior, and observed data. It lets us express uncertainty about the unknown parameter.
+
+```python
+from scipy.stats import beta
+
+prior_alpha = 2
+prior_beta = 18
+claims = 15
+exposures = 100
+
+posterior_alpha = prior_alpha + claims
+posterior_beta = prior_beta + exposures - claims
+
+posterior_mean = beta.mean(posterior_alpha, posterior_beta)
+credible_interval = beta.ppf(
+    [0.025, 0.975],
+    posterior_alpha,
+    posterior_beta,
+)
+
+print("Posterior mean:", posterior_mean)
+print("95% credible interval:", credible_interval)
+```
+
+`scipy.stats.beta` provides the Beta distribution’s mean and quantiles for this conjugate model. See the [SciPy Beta distribution documentation](https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.beta.html).
+
+A Bayesian credible interval is not the same interpretation as a frequentist confidence interval. The Bayesian interval assigns posterior probability to parameter values, conditional on the prior, likelihood, and data. A frequentist confidence procedure describes how often intervals constructed by that procedure would contain a fixed parameter over repeated samples.
+
+## Posterior predictive distribution
+
+Bayesian inference can also produce predictions for new observations by averaging over parameter uncertainty:
+
+```text
+p(new outcome | data) = ∫ p(new outcome | θ) × p(θ | data) dθ
+```
+
+For the claim example, this gives a predictive distribution for whether a future policy has a claim, rather than treating 14.2% as perfectly known.
+
+## How Bayesian inference is used in ML
+
+- **Insurance:** Estimate claim rates by region or product while expressing uncertainty, especially for groups with limited exposure.
+- **Hierarchical models:** Share information across related groups so estimates for small groups are not based only on a few observations.
+- **Bayesian regression:** Represent uncertainty about coefficients and predictions, then carry it into forecast intervals.
+- **Decision-making:** Use posterior probabilities to compare possible actions while considering the costs of different outcomes.
+
+For simple conjugate models, libraries such as `scipy.stats` can calculate posterior summaries directly. For more complex Bayesian regression or hierarchical models, **PyMC** can approximate posterior distributions using methods such as Markov chain Monte Carlo (MCMC).
+
+## Assumptions and practical checks
+
+Bayesian inference is not assumption-free. Results depend on the prior, likelihood, and whether the observations are representative of the setting where predictions will be used. Check whether the conclusions change under other plausible priors, inspect posterior predictive behavior, and validate predictions on held-out or later data.
+
+**Interview summary:** Bayesian inference updates a prior distribution using a likelihood to obtain a posterior distribution. The posterior represents uncertainty about unknown parameters after seeing the data and can be used to make uncertainty-aware predictions.
